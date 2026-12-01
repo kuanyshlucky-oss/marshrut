@@ -73,7 +73,8 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		s.dbError(w, r, "поиск пользователя", err)
 		return
 	}
-	if !auth.CheckPassword(hash, in.Password) {
+	// админка сохраняет пароль без пробелов по краям, поэтому при копировании «с хвостом» пробуем и обрезанный вариант
+	if !auth.CheckPassword(hash, in.Password) && (strings.TrimSpace(in.Password) == in.Password || !auth.CheckPassword(hash, strings.TrimSpace(in.Password))) {
 		s.recordLoginFailure(r, pair, acct)
 		writeError(w, http.StatusUnauthorized, msgBadCredentials)
 		return

@@ -26,6 +26,10 @@ func (s *Store) CreateUser(ctx context.Context, name, email, passwordHash string
 func (s *Store) UserAuth(ctx context.Context, email string) (id int64, hash string, err error) {
 	err = s.db.QueryRowContext(ctx, `SELECT id, password_hash FROM users WHERE email = $1`, email).Scan(&id, &hash)
 	if errors.Is(err, sql.ErrNoRows) {
+		// аккаунты, созданные раньше с заглавными буквами в логине (вход приводит логин к нижнему регистру)
+		err = s.db.QueryRowContext(ctx, `SELECT id, password_hash FROM users WHERE lower(email) = $1 ORDER BY id LIMIT 1`, email).Scan(&id, &hash)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}
 	return

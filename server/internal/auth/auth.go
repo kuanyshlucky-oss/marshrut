@@ -99,7 +99,9 @@ func RandString(n int) string {
 }
 
 func GenPassword() string { return RandString(10) }
-func GenLogin() string    { return "st-" + RandString(6) + "@marshrut.kz" }
+
+// GenLogin — логин всегда в нижнем регистре: вход приводит введённый логин к нижнему, поэтому логин с заглавными буквами не подошёл бы.
+func GenLogin() string { return strings.ToLower("st-"+RandString(6)) + "@marshrut.kz" }
 
 func HashPassword(pw string) (string, error) {
 	if len(pw) > MaxPasswordLen {
