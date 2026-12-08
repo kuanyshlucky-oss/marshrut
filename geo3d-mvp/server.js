@@ -18,6 +18,11 @@ const TRUST_PROXY = process.env.TRUST_PROXY === '1';           // 1 — если
 if (PAYMENT_MODE === 'live' && (ADMIN_PASSWORD === 'admin' || !WEBHOOK_SECRET || !PAYMENT_URL_TEMPLATE)) {
   console.error('Боевой режим оплаты требует: ADMIN_PASSWORD (не «admin»), PAYMENT_WEBHOOK_SECRET и PAYMENT_URL_TEMPLATE.'); process.exit(1);
 }
+// Публичный показ на хостинге (PUBLIC_DEMO=1): заявки не принимаются (диск временный, данные стираются), сетка районов строится при запуске
+const PUBLIC_DEMO = process.env.PUBLIC_DEMO === '1';
+if ((PUBLIC_DEMO || process.env.RENDER) && (ADMIN_PASSWORD === 'admin' || ADMIN_PASSWORD.length < 8)) {
+  console.error('Сервер в интернете: задайте ADMIN_PASSWORD длиной не меньше 8 символов (не «admin»).'); process.exit(1);
+}
 const PRICE = 15000;                                            // ₸ за отчёт по участку
 const MAX_SELL_DISTANCE = 600;                                  // м до ближайшей скважины, дальше отчёт не продаём
 const PUBLIC = path.join(__dirname, 'public');
@@ -334,26 +339,28 @@ function interp(lng, lat) {
   const arr = pts.map(p => ({ p, d: Math.hypot((p.lng - lng) * k, (p.lat - lat) * KY) })).sort((a, b) => a.d - b.d);
   const nn = arr.slice(0, 6); let ws = 0, gw = 0; const b = [0, 0, 0, 0];
   for (const { p, d } of nn) { const w = ACC_W[p.acc] / (d * d + 25); ws += w; for (let i = 0; i < 4; i++) b[i] += p.b[i] * w; gw += p.gw * w; }   // вес зависит от класса точности координат
-  return { b: b.map(v => +(v / ws).toFixed(2)), gw: +(gw / ws).toFixed(2), dmin: Math.round(arr[0].d), near: arr[0].p.id, nearDate: arr[0].p.date || null };
+  return { b: b.map(v => +(v / ws).toFixed(2)), gw: +(gw / ws).toFixed(2), dmin: Math.round(arr[0].d), near: arr[0].p.id, nearDate: arr[0].p.date || null, demo: nn.some(x => isDemo(x.p)) };
 }
+const isDemo = x => !!x && (x.source === 'demo' || String(x.id).startsWith('DEMO-'));
 const confidence = d => d < 120 ? 'high' : d < 300 ? 'medium' : 'low';
 
 function buildReport(lng, lat) {
   const v = interp(lng, lat); if (!v) return null;
   const k = kx(lat), step = 25, n = 11, half = (n - 1) / 2;
   const cells = [];
+  let demoBH = v.demo;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const c = interp(lng + (i - half) * step / k, lat + (j - half) * step / KY); cells.push({ i, j, b: c.b });
+    const c = interp(lng + (i - half) * step / k, lat + (j - half) * step / KY); cells.push({ i, j, b: c.b }); demoBH = demoBH || c.demo;
   }
   const L = 400, ns = 40, sec = [];
-  for (let s = 0; s <= ns; s++) { const dx = (-L / 2 + L * s / ns); const c = interp(lng + dx / k, lat); sec.push({ b: c.b, gw: c.gw }); }
+  for (let s = 0; s <= ns; s++) { const dx = (-L / 2 + L * s / ns); const c = interp(lng + dx / k, lat); sec.push({ b: c.b, gw: c.gw }); demoBH = demoBH || c.demo; }
   // реальные проверенные скважины внутри блока (± половина блока + запас): на что опирается модель
   const reach = half * step + step / 2 + 25;
   const bhs = boreholes.filter(b => b.verified && b.b).map(b => ({ b, x: (b.lng - lng) * k, y: (b.lat - lat) * KY })).filter(o => Math.abs(o.x) <= reach && Math.abs(o.y) <= reach)
     .map(({ b, x, y }) => ({ id: b.id, x: +x.toFixed(1), y: +y.toFixed(1), acc: b.acc, date: b.date || null, depth: b.depth || DEPTH, gw: b.gw, bounds: b.b,
       layers: (b.layers || []).map(l => ({ from: l.from, to: l.to, cls: l.cls, soil: l.soil })) }));
   return { point: { lng, lat }, b: v.b, gw: v.gw, near: v.near, dmin: v.dmin, confidence: confidence(v.dmin),
-    section: { length: L, samples: sec }, block: { step, n, cells, boreholes: bhs }, generated: new Date().toISOString() };
+    section: { length: L, samples: sec }, block: { step, n, cells, boreholes: bhs }, generated: new Date().toISOString(), demoBoreholes: demoBH };
 }
 
 /* ---------- проверка данных ---------- */
@@ -571,6 +578,19 @@ function passport(lng, lat, obj, parcelIn, areaRing) {   // areaRing — кон�
   return { obj, overall, blocks, missing, parcel: parcel ? { id: parcel.id, cad: parcel.cad, area_ha: +parcel.area_ha.toFixed(2), status: parcel.status, status_ru: STATUS_RU[parcel.status], purposes: parcel.purposes, zone: parcel.zone } : null };
 }
 
+/* --- какие демо-данные участвуют в отчёте (осторожно: помечаем всё, что могло повлиять на расчёт) --- */
+function demoSources(lng, lat, demoBoreholes) {
+  const parcel = parcels.find(p => inRing(p.ring, lng, lat)) || null, cen = parcel ? centroid(parcel.ring) : [lng, lat];
+  const cover = layer => coverFor(layer, cen[0], cen[1]), out = [];
+  if (demoBoreholes) out.push('скважины и грунты');
+  if (isDemo(parcel)) out.push('участок (кадастр, статус, назначение, уклон)');
+  const cvU = cover('utilities');
+  if (cvU && (isDemo(cvU) || utilities.some(isDemo))) out.push('инженерные сети');
+  const cvZ = ['hazards', 'protection'].map(cover).filter(Boolean);
+  if (cvZ.length && (cvZ.some(isDemo) || constraints.some(isDemo))) out.push('зоны ограничений');
+  return out;
+}
+
 /* --- кэш светофоров участков для карты --- */
 const lightCache = {};
 function parcelLights(obj) {
@@ -679,6 +699,9 @@ if (!parcels || !constraints || !utilities) { const d = seedLayers(); parcels = 
 let gridCells = load(GRID_FILE, []);
 if (!coverage) { coverage = []; save(COV_FILE, coverage); }   // слои есть, а покрытие не задано → блоки серые, пока администратор его не загрузит
 
+// на временном диске сетка пропадает при каждом перезапуске, поэтому в публичном демо строим её заново
+if (PUBLIC_DEMO && !gridCells.length) { gridCells = buildGrid(500, { minLng: 73.045, minLat: 49.78, maxLng: 73.125, maxLat: 49.832 }).cells; save(GRID_FILE, gridCells); }
+
 /* --- импорт GeoJSON (из QGIS, WGS84); всё или ничего --- */
 const truthy = v => v === true || v === 1 || ['true', 'да', 'yes', '1', 'есть'].includes(String(v).trim().toLowerCase());
 const num = v => (v === '' || v == null || !Number.isFinite(+v)) ? null : +v;
@@ -749,7 +772,7 @@ async function api(req, res, url) {
   const rl = name => limited(name + ':' + ip, ...LIMITS[name]);
   const tooMany = () => send(res, 429, { error: 'Слишком много запросов. Подождите минуту и повторите.' });
   // --- публичные ---
-  if (m === 'GET' && p === '/api/config') return send(res, 200, { price: PRICE, depth: DEPTH, maxSellDistance: MAX_SELL_DISTANCE, payment: PAYMENT_MODE });
+  if (m === 'GET' && p === '/api/config') return send(res, 200, { price: PRICE, depth: DEPTH, maxSellDistance: MAX_SELL_DISTANCE, payment: PAYMENT_MODE, publicDemo: PUBLIC_DEMO });
   if (m === 'GET' && p === '/api/boreholes') { if (rl('layers')) return tooMany(); return send(res, 200, boreholes.filter(b => b.verified).map(b => ({ id: b.id, lng: b.lng, lat: b.lat }))); }
   if (m === 'GET' && p === '/api/layers') { if (rl('layers')) return tooMany(); return send(res, 200, layersPublic(q.get('obj') === 'multi' ? 'multi' : 'izhs')); }   // сети публично не отдаём
   if (m === 'GET' && p === '/api/grid') { if (rl('layers')) return tooMany(); return send(res, 200, gridPublic(q.get('obj') === 'multi' ? 'multi' : 'izhs')); }
@@ -791,6 +814,7 @@ async function api(req, res, url) {
     track(o.type, sid, x); return send(res, 200, { ok: true });
   }
   if (m === 'POST' && p === '/api/leads') {   // заявка на изыскания
+    if (PUBLIC_DEMO) return send(res, 503, { error: 'Это демонстрационная версия: заявки здесь не принимаются.' });
     if (rl('lead')) return tooMany();
     const o = parseJSON(await body(req)); if (!o) return send(res, 400, { error: 'json' }); const name = clean(o.name, 80), phone = String(o.phone || '').trim();
     if (!name) return send(res, 400, { error: 'Укажите имя' });
@@ -823,7 +847,7 @@ async function api(req, res, url) {
     const ord = orders.find(x => x.token === r[1]); if (!ord || ord.status !== 'paid') return send(res, 402, { error: 'Отчёт не оплачен' });
     const rep = buildReport(ord.lng, ord.lat); if (!rep) return send(res, 404, { error: 'Нет данных' });
     track('report_view', sid, { orderId: ord.id });
-    return send(res, 200, { ...rep, passport: passport(ord.lng, ord.lat, ord.obj), orderId: ord.id, paidAt: ord.paidAt });
+    return send(res, 200, { ...rep, passport: passport(ord.lng, ord.lat, ord.obj), demo: demoSources(ord.lng, ord.lat, rep.demoBoreholes), orderId: ord.id, paidAt: ord.paidAt });
   }
   // --- админка ---
   if (p.startsWith('/api/admin/')) {

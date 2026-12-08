@@ -16,8 +16,10 @@
   #top{position:absolute;left:16px;top:16px;padding:12px 14px;max-width:330px}
   #top h1{margin:0 0 2px;font-size:16px} #top p{margin:0;color:var(--mute);font-size:12px}
   .badge{display:inline-block;margin-top:8px;padding:2px 8px;border-radius:999px;background:rgba(242,184,75,.15);color:var(--accent-text);font-size:11px;border:1px solid rgba(242,184,75,.35)}
-  #tools{position:absolute;left:16px;top:116px;padding:10px;display:flex;flex-direction:column;gap:10px;width:260px}
+  #tools{position:absolute;left:16px;top:136px;padding:10px;display:flex;flex-direction:column;gap:10px;width:260px}
   .row{display:flex;flex-direction:column;gap:4px}
+  #findForm{margin:0} .find{display:flex;gap:4px} .find input{flex:1;min-width:0;padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--input);color:var(--text);font:inherit;font-size:12.5px}
+  .find button{border:0;border-radius:8px;padding:7px 9px;cursor:pointer;font:inherit;font-size:13px;background:var(--accent);color:#1b1500;font-weight:600} .find button[type=button]{background:var(--fill2);color:var(--text)}
   .lbl{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.6px}
   .seg{display:flex;background:var(--fill);border-radius:10px;padding:3px;gap:3px}
   .seg button{flex:1;border:0;background:transparent;color:var(--mute);padding:7px 6px;border-radius:8px;cursor:pointer;font:inherit;font-size:13px}
@@ -87,12 +89,15 @@ node server.js --demo</pre>
 </div>
 
 <div id="tools" class="glass">
+  <form class="row" id="findForm"><span class="lbl">Найти участок</span>
+    <div class="find"><input id="findQ" placeholder="Кадастр или 49.8, 73.1" aria-label="Кадастровый номер или координаты" autocomplete="off"><button type="submit">Найти</button><button type="button" id="findMe" title="Где я" aria-label="Где я">◎</button></div></form>
   <div class="row"><span class="lbl">Подложка</span>
     <div class="seg" id="segBase"><button data-v="light" class="on">Светлая</button><button data-v="dark">Тёмная</button><button data-v="sat">Спутник</button></div></div>
   <div class="row"><span class="lbl">Тип объекта</span>
     <div class="seg" id="segObj"><button data-v="izhs" class="on">ИЖС</button><button data-v="multi">Многоэтажка</button></div></div>
   <div class="row"><span class="lbl">Слои</span>
-    <div class="chk"><label><input type="checkbox" id="ckParcels" checked>Участки</label><label><input type="checkbox" id="ckZones" checked>Зоны</label><label title="Светофор по районам 250–2000 м, в том числе там, где участков в базе нет"><input type="checkbox" id="ckGrid">Районы</label></div>
+    <div class="chk"><label><input type="checkbox" id="ckParcels" checked>Участки</label><label><input type="checkbox" id="ckZones" checked>Зоны</label><label title="Светофор по районам 250–2000 м, в том числе там, где участков в базе нет"><input type="checkbox" id="ckGrid" checked>Районы</label></div>
+    <div class="zl" id="lvlHint"></div>
     <div class="zl"><i style="background:#b45309"></i>подработка <i style="background:#2563eb"></i>подтопление <i style="background:#dc2626"></i>охранная <i style="background:#e879f9"></i>СЗЗ <i style="background:#78716c"></i>отвалы</div></div>
   <div class="row" id="soilBox">
     <button class="cta sec" id="btnBack" style="margin:0 0 6px">← К карте города</button>
@@ -176,7 +181,7 @@ map.on('load', async ()=>{
   map.addSource('constraints',{type:'geojson',data:emptyFC});
   map.addLayer({id:'cons-fill',type:'fill',source:'constraints',paint:{'fill-color':['match',['get','kind'],'undermined','#b45309','flood','#2563eb','slag','#78716c','contamination','#a21caf','protection','#dc2626','sanitary','#e879f9','#999999'],'fill-opacity':.3}},'bh-dot');
   map.addLayer({id:'cons-line',type:'line',source:'constraints',paint:{'line-color':['match',['get','kind'],'undermined','#b45309','flood','#2563eb','slag','#78716c','contamination','#a21caf','protection','#dc2626','sanitary','#e879f9','#999999'],'line-width':1.5,'line-dasharray':[3,2]}},'bh-dot');
-  map.addSource('grid',{type:'geojson',data:emptyFC});   // сетка территории: светофор районов (по умолчанию скрыта)
+  map.addSource('grid',{type:'geojson',data:emptyFC});   // сетка территории: светофор районов, виден при отдалении (applyLevels)
   map.addLayer({id:'grid-fill',type:'fill',source:'grid',layout:{visibility:'none'},paint:{'fill-color':LCm,'fill-opacity':.28}},'cons-fill');
   map.addLayer({id:'grid-line',type:'line',source:'grid',layout:{visibility:'none'},paint:{'line-color':LCm,'line-width':.8,'line-opacity':.8}},'cons-fill');
   map.addSource('parcels',{type:'geojson',data:emptyFC});
@@ -190,6 +195,8 @@ map.on('load', async ()=>{
     map.getSource('bh').setData({type:'FeatureCollection',features:bh.map(p=>({type:'Feature',properties:{id:p.id},geometry:{type:'Point',coordinates:[p.lng,p.lat]}}))});
     document.getElementById('demoBadge').style.display = bh.some(p=>p.id.startsWith('DEMO-')) ? 'inline-block':'none';
     await loadLayers();
+    try{ await loadGrid(); }catch(e){ toast('Не удалось загрузить районы: '+e.message); }
+    applyLevels();
     { let saved='light'; try{ saved=localStorage.getItem('geo3d_base')||'light'; }catch(e){} applyBase(['light','dark','sat'].includes(saved)?saved:'light'); }
     returnFromPayment();
   }catch(e){ toast('Не удалось загрузить данные: '+e.message); }
@@ -256,9 +263,13 @@ map.on('click', e=>{
     if(f.length&&viewer){ highlightBlockLayer(viewer.selectLayer(+f[0].properties.l)); }
     return;
   }
-  if(document.getElementById('ckGrid').checked){   // подсказка по району: цвет и что мешает
-    const g=map.queryRenderedFeatures(e.point,{layers:['grid-fill']})[0];
-    if(g){ const p=g.properties; new maplibregl.Popup({closeButton:false,maxWidth:'260px'}).setLngLat(e.lngLat).setHTML(`<div style="color:#111;font:13px/1.45 system-ui"><b>Район ${esc(p.id)}</b> ${lightPill(p.light)}<br>${p.issues?esc(p.issues):'Препятствий по сетям, грунтам и зонам не найдено'}<br><span style="color:#666">Свободных участков в базе: ${p.free_parcels}</span></div>`).addTo(map); }
+  const g=map.getLayoutProperty('grid-fill','visibility')==='visible' ? map.queryRenderedFeatures(e.point,{layers:['grid-fill']})[0] : null;
+  if(g){ const p=g.properties, city=mapLevel()==='city'&&p.cells!=null;
+    const body=city
+      ? `Из ${p.cells} клеток: можно ${p.green}, с условиями ${p.yellow}, препятствия ${p.red}, нет данных ${p.gray}`
+      : p.issues?esc(p.issues):'Препятствий по сетям, грунтам и зонам не найдено';
+    new maplibregl.Popup({closeButton:false,maxWidth:'260px'}).setLngLat(e.lngLat).setHTML(`<div style="color:#111;font:13px/1.45 system-ui"><b>${city?'Квадрат 2 км':'Район '+esc(p.id)}</b> ${lightPill(p.light)}<br>${body}<br><span style="color:#666">Свободных участков в базе: ${p.free_parcels}</span></div>`).addTo(map);
+    if(city){ map.easeTo({center:e.lngLat,zoom:Z_CITY+.5,duration:900}); return; }   // с обзора города сначала приближаемся, паспорт не открываем
   }
   selectPoint(e.lngLat.lng,e.lngLat.lat);
 });
@@ -308,22 +319,89 @@ function renderFree(){
 /* тип объекта и видимость слоёв */
 document.querySelectorAll('#segObj button').forEach(b=>b.onclick=async()=>{
   OBJ=b.dataset.v; document.querySelectorAll('#segObj button').forEach(x=>x.classList.toggle('on',x===b));
-  await loadLayers(); if(GRID&&document.getElementById('ckGrid').checked) await loadGrid(); if(current&&!report) selectPoint(current.lng,current.lat);
+  await loadLayers(); await loadGrid(); applyLevels(); if(current&&!report) selectPoint(current.lng,current.lat);
 });
 const vset=(ids,on)=>ids.forEach(id=>map.getLayer(id)&&map.setLayoutProperty(id,'visibility',on?'visible':'none'));
-document.getElementById('ckParcels').onchange=e=>vset(['parcels-fill','parcels-line','parcels-sel'],e.target.checked);
+document.getElementById('ckParcels').onchange=()=>applyLevels();
 document.getElementById('ckZones').onchange=e=>vset(['cons-fill','cons-line'],e.target.checked);
-/* сетка районов: грузится при первом включении и при смене типа объекта */
-let GRID=null;
-async function loadGrid(){ GRID=await jget('/api/grid?obj='+OBJ); map.getSource('grid').setData(GRID.cells); }
+
+/* ---------- разметка по масштабу: город (квадраты 2 км) → район (ячейки сетки) → улица (участки) ---------- */
+const Z_CITY=12.5, Z_PARCEL=14.5;
+const mapLevel=()=>{ const z=map.getZoom(); return z<Z_CITY?'city':z<Z_PARCEL?'district':'parcel'; };
+let GRID=null, GRID_CITY=null, gridShown=null;
+async function loadGrid(){ GRID=await jget('/api/grid?obj='+OBJ); GRID_CITY=cityCells(GRID); gridShown=null; }
+/* Крупные квадраты собираются из готовых ячеек. Зелёный — только если зелёные все; красный или серый — если таких больше половины; иначе жёлтый */
+function cityCells(g){
+  const f=g.size_m?Math.round(2000/g.size_m):1; if(f<=1) return g.cells;
+  const groups={};
+  for(const c of g.cells.features){
+    const [,ix,iy]=c.properties.id.split('-').map((v,i)=>i?+v:v), key=Math.floor(ix/f)+':'+Math.floor(iy/f);
+    const a=groups[key]||(groups[key]={cells:0,green:0,yellow:0,red:0,gray:0,free_parcels:0,w:180,s:90,e:-180,n:-90});
+    a.cells++; a[c.properties.light]++; a.free_parcels+=c.properties.free_parcels;
+    for(const [x,y] of c.geometry.coordinates[0]){ a.w=Math.min(a.w,x); a.e=Math.max(a.e,x); a.s=Math.min(a.s,y); a.n=Math.max(a.n,y); }
+  }
+  return {type:'FeatureCollection',features:Object.values(groups).map(({w,s,e,n,...p})=>({type:'Feature',
+    properties:{...p,light:p.green===p.cells?'green':p.red*2>p.cells?'red':p.gray*2>p.cells?'gray':'yellow'},
+    geometry:{type:'Polygon',coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]}}))};
+}
+function applyLevels(){
+  if(!map.getLayer('grid-fill')) return;
+  const level=mapLevel(), soil=view==='soil', has=!!(GRID&&GRID.cells.features.length);
+  const showGrid=!soil&&has&&level!=='parcel'&&document.getElementById('ckGrid').checked;
+  if(showGrid&&gridShown!==level){ map.getSource('grid').setData(level==='city'?GRID_CITY:GRID.cells); gridShown=level; }
+  vset(['grid-fill','grid-line'],showGrid);
+  vset(['parcels-fill','parcels-line','parcels-sel'],!soil&&!showGrid&&document.getElementById('ckParcels').checked);
+  document.getElementById('lvlHint').textContent = showGrid
+    ? (level==='city'?'Обзор: крупные квадраты. Нажмите, чтобы приблизить.':`Район: ячейки ${GRID.size_m} м. Приблизьте, чтобы увидеть участки.`)
+    : has&&level==='parcel'&&document.getElementById('ckGrid').checked?'Улица: участки. Отдалите, чтобы увидеть районы.':'';
+}
+map.on('zoomend',applyLevels);
 document.getElementById('ckGrid').onchange=async e=>{
-  if(e.target.checked){ try{ await loadGrid(); }catch(err){ toast('Не удалось загрузить районы: '+err.message); e.target.checked=false; return; } if(!GRID.cells.features.length){ toast('Сетка районов ещё не построена (админка → Слои участков).'); e.target.checked=false; return; } }
-  vset(['grid-fill','grid-line'],e.target.checked);
+  if(e.target.checked){ try{ await loadGrid(); }catch(err){ toast('Не удалось загрузить районы: '+err.message); e.target.checked=false; return; }
+    if(!GRID.cells.features.length){ toast('Сетка районов ещё не построена (админка → Слои участков).'); e.target.checked=false; }
+    else if(mapLevel()==='parcel') toast('Районы появятся, если отдалить карту.'); }
+  applyLevels();
+};
+
+/* ---------- поиск: кадастровый номер, координаты, «где я» ---------- */
+const AREA={minLat:49.6,maxLat:50.0,minLng:72.9,maxLng:73.3};   // та же область, что BBOX на сервере
+const inArea=(lng,lat)=>lat>=AREA.minLat&&lat<=AREA.maxLat&&lng>=AREA.minLng&&lng<=AREA.maxLng;
+function goTo(lng,lat){
+  if(!inArea(lng,lat)){ toast('Это место вне области карты (Караганда и окрестности).'); return; }
+  if(view==='soil') setView('surface');
+  map.flyTo({center:[lng,lat],zoom:16.2,duration:1200}); selectPoint(lng,lat);
+}
+function parseCoords(q){   // «49.806, 73.085», «49,806 73,085», порядок широта/долгота любой
+  const m=q.match(/^\s*(\d{2}(?:[.,]\d+)?)\s*[,;\s]\s*(\d{2}(?:[.,]\d+)?)\s*$/); if(!m) return null;
+  const [a,b]=[m[1],m[2]].map(v=>+v.replace(',','.')); return a>b?{lat:b,lng:a}:{lat:a,lng:b};
+}
+document.getElementById('findForm').onsubmit=e=>{
+  e.preventDefault();
+  const q=document.getElementById('findQ').value.trim(); if(!q) return;
+  const c=parseCoords(q); if(c){ goTo(c.lng,c.lat); return; }
+  if(!LD){ toast('Участки ещё загружаются.'); return; }
+  const norm=s=>String(s||'').replace(/[\s-]/g,'').toLowerCase(), n=norm(q);
+  const all=LD.parcels.features.map(f=>f.properties);
+  let found=all.filter(p=>norm(p.cad)===n||norm(p.id)===n);
+  if(!found.length&&n.length>=3) found=all.filter(p=>norm(p.cad).includes(n));
+  if(found.length===1){ goTo(found[0].lng,found[0].lat); return; }
+  current=null; report=null; highlight(null);
+  setInfo(`<button class="link" id="home">← Свободные участки</button><h2>${found.length?'Нашлось несколько участков':'Участок не найден'}</h2>
+    <div class="hint">${found.length?'Выберите нужный.':'В нашей базе такого номера нет. Это не значит, что участка не существует: нажмите на место на карте или введите координаты.'}</div>
+    <div class="plist" id="found">${found.slice(0,20).map((p,i)=>`<div class="it" data-i="${i}"><span class="dot" style="background:${LC[p.light]}"></span><span class="t">${esc(p.cad||p.id)}<small>${esc(p.status_ru)}</small></span><span class="ha">${f1(p.area_ha)} га</span></div>`).join('')}</div>`);
+  document.getElementById('found').onclick=ev=>{ const it=ev.target.closest('.it'); if(it){ const p=found[+it.dataset.i]; goTo(p.lng,p.lat); } };
+};
+document.getElementById('findMe').onclick=()=>{
+  if(!navigator.geolocation||!window.isSecureContext){ toast('Определение места работает только на этом компьютере (localhost) или по HTTPS.'); return; }
+  toast('Определяем, где вы…');
+  navigator.geolocation.getCurrentPosition(p=>goTo(p.coords.longitude,p.coords.latitude),
+    ()=>toast('Не удалось определить место. Разрешите доступ к геолокации или нажмите на карту.'),{enableHighAccuracy:true,timeout:10000});
 };
 
 /* ---------- заявка на изыскания ---------- */
 function openLead(){
   track('survey_click',{lng:current.lng,lat:current.lat});
+  if(cfg.publicDemo){ box.innerHTML='<h3>Демонстрационная версия</h3><div class="hint">Заявки здесь не принимаются, данные на карте выдуманы.</div>'; modal.style.display='flex'; return; }
   box.innerHTML = `<h3>Заказать изыскания</h3><div class="hint">Оставьте контакты — геодезист свяжется с вами и уточнит задачу.</div>
     <input id="l_name" placeholder="Имя" autocomplete="name"><input id="l_phone" type="tel" placeholder="+7 701 123 45 67" autocomplete="tel">
     <input id="l_comment" placeholder="Что планируете строить? (необязательно)"><div class="err" id="err"></div>
@@ -471,8 +549,7 @@ document.getElementById('btn3d').onclick=()=>{ M3D=!M3D; applyMode(true); track(
 function setView(v){
   view=v; const soil=v==='soil', vis=(id,s)=>map.setLayoutProperty(id,'visibility',s?'visible':'none');
   vis('block',soil); vis('bh-dot',!soil);
-  const pv=document.getElementById('ckParcels').checked&&!soil, zv=document.getElementById('ckZones').checked&&!soil;
-  vset(['parcels-fill','parcels-line','parcels-sel'],pv); vset(['cons-fill','cons-line'],zv);
+  vset(['cons-fill','cons-line'],document.getElementById('ckZones').checked&&!soil); applyLevels();
   document.getElementById('soilBox').style.display=soil?'flex':'none';
   if(soil){   // 3D-блок грунта: всегда объёмный, рельеф и здания скрыты
     applyCut(); if(marker) marker.remove();
