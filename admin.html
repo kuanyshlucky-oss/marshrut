@@ -865,13 +865,20 @@ $('bulkCopyBtn').onclick = () => copy(bulkAccounts.map(a => a.login + ' / ' + a.
 
 /* ---------- Карточка пользователя ---------- */
 let cardUid = null, cardTab = 'manage';
+let cardCred = null; // {uid, password}: новый пароль после сброса — переживает перерисовку карточки (reload вызывает renderAll)
+function showCardCred(){
+  const box = $('gCred');
+  if (!box || !cardCred || cardCred.uid !== cardUid) return;
+  box.innerHTML = `<div class="cred"><div class="line"><span class="k">Новый пароль</span><span class="v">${esc(cardCred.password)}</span><button id="gCopyPw">Копировать</button></div><p class="note">Показан один раз — передайте клиенту.</p></div>`;
+  $('gCopyPw').onclick = e => copy(cardCred.password, e.target);
+}
 function openCard(uid, tab){
   if (!usersCache.some(u => u.id === uid) && !resultsCache.some(r => r.user_id === uid)) return;
   cardUid = uid; cardTab = tab || 'manage';
   $('cardBg').classList.remove('hidden'); document.body.style.overflow = 'hidden';
   $('cardBg').scrollTop = 0; renderCard();
 }
-function closeCard(){ cardUid = null; $('cardBg').classList.add('hidden'); if ($('createBg').classList.contains('hidden')) document.body.style.overflow = ''; }
+function closeCard(){ cardUid = null; cardCred = null; $('cardBg').classList.add('hidden'); if ($('createBg').classList.contains('hidden')) document.body.style.overflow = ''; }
 $('cardBg').addEventListener('click', e => { if (e.target === $('cardBg')) closeCard(); });
 
 function cardResultsHtml(rs){
@@ -981,10 +988,10 @@ function wireManage(u){
     if (!confirm('Сбросить пароль для ' + u.email + '? Старый пароль перестанет работать.')) return;
     try {
       const r = await api('/api/admin/reset-password', { method:'POST', body:{ id:uid } });
-      $('gCred').innerHTML = `<div class="cred"><div class="line"><span class="k">Новый пароль</span><span class="v">${esc(r.password)}</span><button id="gCopyPw">Копировать</button></div><p class="note">Показан один раз — передайте клиенту.</p></div>`;
-      $('gCopyPw').onclick = e => copy(r.password, e.target); toast('Пароль сброшен'); reload('audit');
+      cardCred = { uid, password: r.password }; showCardCred(); toast('Пароль сброшен'); reload('audit');
     } catch(e){ handleErr(e); }
   };
+  showCardCred(); // после перерисовки карточки (например, обновлением журнала) снова показываем новый пароль
   $('gEnd').onclick = async () => { if (confirm('Завершить активную сессию пользователя? Ему придётся войти заново.')) { if (await act('/api/admin/end-session', { id:uid }, 'Сессия завершена')) reload('audit'); } };
   $('gBlock').onclick = async () => {
     const block = !u.blocked;
