@@ -352,7 +352,9 @@ async function loadOrders(){
 }
 $('leadBody').onchange=async e=>{ const s=e.target.closest('[data-lead]'); if(!s) return; try{ await jpost('/api/admin/lead-status',{id:s.dataset.lead,status:s.value},H()); loadOrders(); loadAnalytics(); }catch(err){ alert(err.message); } };
 function exportCSV(name,rows){
-  const csv='﻿'+rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(';')).join('\n');
+  // имя и комментарий заявки пишет посетитель: ячейку с = + - @ в начале Excel выполнил бы как формулу; числа и телефоны не трогаем
+  const cell=c=>{ let s=String(c??''); if(/^[=+\-@\t\r]/.test(s) && !/^[+-]?[\d\s().,-]+$/.test(s)) s="'"+s; return `"${s.replace(/"/g,'""')}"`; };
+  const csv='\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\n');
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download=name; a.click();
 }
 $('expLeads').onclick=()=>exportCSV('leads.csv',[['Дата','Имя','Телефон','Комментарий','lat','lng','Статус'],...LEADS.map(l=>[l.created,l.name,l.phone,l.comment,l.lat,l.lng,LST[l.status]])]);
