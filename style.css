@@ -1091,12 +1091,12 @@ a.prog-weak-row:hover .prog-weak-go{ text-decoration:underline; }
 /* Кабинет: главная кнопка «Пройти тест» крупно + плитки 2×2 (практика и конспекты) */
 .dash-tiles{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
 .konspekty-section:not(.hidden){ display:contents; }
-.dash-tiles .konspekty-card{ padding:22px 24px 24px; min-height:150px; display:flex; flex-direction:column; justify-content:flex-start; }
-.dash-tiles .konspekty-card h3{ font-size:22px; margin:2px 0 0; }
-.dash-tiles .konspekty-card p{ padding-right:0; margin-top:8px; font-size:13px; }
-.dash-tiles .konspekty-card-arrow{ top:20px; right:20px; transform:none; }
+.dash-tiles .konspekty-card{ padding:26px 28px 28px; min-height:180px; display:flex; flex-direction:column; justify-content:flex-start; }
+.dash-tiles .konspekty-card h3{ font-size:28px; line-height:1.15; margin:6px 0 0; }
+.dash-tiles .konspekty-card p{ padding-right:0; margin-top:10px; font-size:16px; line-height:1.45; }
+.dash-tiles .konspekty-card-arrow{ top:22px; right:24px; transform:none; font-size:26px; }
 .dash-tiles .konspekty-card:hover .konspekty-card-arrow{ transform:translateX(4px); }
-.tile-kind{ font-size:12px; text-transform:uppercase; letter-spacing:.1em; color:var(--accent); font-weight:700; }
+.tile-kind{ font-size:15px; text-transform:uppercase; letter-spacing:.1em; color:var(--accent); font-weight:700; }
 .test-cta-card{ padding:34px 40px; }
 .test-cta-eyebrow{ font-size:13px; margin-bottom:10px; }
 .test-cta-card h3{ font-size:34px; line-height:1.15; margin:0 0 10px; }
@@ -1104,7 +1104,9 @@ a.prog-weak-row:hover .prog-weak-go{ text-decoration:underline; }
 .test-cta-arrow{ width:64px; height:64px; font-size:28px; }
 @media (max-width:640px){
   .dash-tiles{ grid-template-columns:1fr; }
-  .dash-tiles .konspekty-card{ min-height:0; }
+  .dash-tiles .konspekty-card{ min-height:0; padding:22px 22px 24px; }
+  .dash-tiles .konspekty-card h3{ font-size:24px; }
+  .dash-tiles .konspekty-card p{ font-size:15px; }
   .test-cta-card{ padding:26px 24px; }
   .test-cta-card h3{ font-size:26px; }
 }
