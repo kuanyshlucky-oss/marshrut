@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 936 936" width="1024" height="1024" role="img" aria-label="JetisHub"><defs>
+<linearGradient id="jhBg" x1="0" y1="0" x2="936" y2="936" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0F7BD0"/><stop offset="1" stop-color="#0D3A69"/></linearGradient>
+<g id="jhLobe"><circle cx="322" cy="322" r="154" fill="#fff"/></g>
+<g id="jhLeaf"><path fill="#0F5A9D" d="M468 188C506 238 522 298 522 354C522 410 498 448 468 470C438 448 414 410 414 354C414 298 430 238 468 188Z"/></g>
+<g id="jhSmall"><path fill="#0F5A9D" d="M406 406C376 394 335 357 335 340Q335 335 340 335C357 335 394 376 406 406Z"/></g>
+<g id="jhGem"><path fill="#C4A254" d="M468 104L468 210L412 160Z"/><path fill="#A98843" d="M468 104L524 160L468 210Z"/></g>
+</defs>
+<rect width="936" height="936" rx="206" fill="url(#jhBg)"/>
+<use href="#jhLobe" transform="rotate(0 468 468)"/><use href="#jhLobe" transform="rotate(90 468 468)"/><use href="#jhLobe" transform="rotate(180 468 468)"/><use href="#jhLobe" transform="rotate(270 468 468)"/><use href="#jhLeaf" transform="rotate(0 468 468)"/><use href="#jhLeaf" transform="rotate(90 468 468)"/><use href="#jhLeaf" transform="rotate(180 468 468)"/><use href="#jhLeaf" transform="rotate(270 468 468)"/><use href="#jhSmall" transform="rotate(0 468 468)"/><use href="#jhSmall" transform="rotate(90 468 468)"/><use href="#jhSmall" transform="rotate(180 468 468)"/><use href="#jhSmall" transform="rotate(270 468 468)"/><use href="#jhGem" transform="rotate(0 468 468)"/><use href="#jhGem" transform="rotate(90 468 468)"/><use href="#jhGem" transform="rotate(180 468 468)"/><use href="#jhGem" transform="rotate(270 468 468)"/>
+<circle cx="468" cy="468" r="41" fill="#fff"/></svg>
