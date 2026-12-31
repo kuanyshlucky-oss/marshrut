@@ -3645,11 +3645,12 @@ function renderProgress() {
     const circumference = 2 * Math.PI * 50;
     const frac = Math.max(0, Math.min(1, data.kt.score / data.kt.total));
     const gapLabel = data.kt.gap > 0
-      ? `<span class="prog-stat-num danger">+${data.kt.gap} ${pluralPoints(data.kt.gap)}</span>`
-      : `<span class="prog-stat-num ok">Порог пройден</span>`;
+      ? `<span class="prog-simple-num danger">${data.kt.gap} ${pluralPoints(data.kt.gap)}</span>`
+      : `<span class="prog-simple-num ok">Порог пройден</span>`;
+    const ctaFocus = data.focus.find(t => t.href);
     heroHtml = `
-      <div class="prog-hero">
-        <div class="prog-gauge-card">
+      <div class="prog-simple">
+        <div class="prog-simple-top">
           <div class="prog-gauge-wrap">
             <svg viewBox="0 0 116 116">
               <circle class="prog-gauge-track" cx="58" cy="58" r="50"></circle>
@@ -3661,25 +3662,13 @@ function renderProgress() {
               <span class="prog-gauge-den">из ${data.kt.total}</span>
             </div>
           </div>
-          <p class="prog-gauge-caption">Лучшая симуляция КТ · порог — <b>${data.kt.thresholdTotal}</b></p>
-        </div>
-        <div class="prog-stat-col">
-          <div class="prog-stat">
-            <span class="prog-stat-label">Не хватает до порога</span>
+          <div class="prog-simple-text">
+            <span class="prog-simple-label">${data.kt.gap > 0 ? 'До проходного порога' : 'Вы набрали проходной балл'}</span>
             ${gapLabel}
-            <span class="prog-stat-note">по сумме — ${data.kt.score} из нужных ${data.kt.thresholdTotal}</span>
-          </div>
-          <div class="prog-stat">
-            <span class="prog-stat-label">Итог симуляции</span>
-            <span class="prog-stat-num ${data.kt.passed ? 'ok' : 'danger'}">${data.kt.passed ? I18N.t('test.passed') : I18N.t('test.notPassed')}</span>
-            <span class="prog-stat-note">от ${data.kt.date}</span>
-          </div>
-          <div class="prog-stat">
-            <span class="prog-stat-label">Попыток учтено</span>
-            <span class="prog-stat-num">${data.ktHistory.length + data.subjectTests.length}</span>
-            <span class="prog-stat-note">симуляций КТ — ${data.ktHistory.length}, тестов по предметам — ${data.subjectTests.length}</span>
+            <span class="prog-simple-note">Лучшая симуляция КТ: ${data.kt.score} из ${data.kt.total} · порог ${data.kt.thresholdTotal}</span>
           </div>
         </div>
+        ${ctaFocus ? `<a class="prog-cta" href="${ctaFocus.href}">Повторить слабые темы →</a>` : ''}
       </div>`;
   } else if (data.sections.length) {
     // Есть результаты по отдельным предметам, но не было полной симуляции КТ —
@@ -3717,16 +3706,14 @@ function renderProgress() {
   // Что повторить в первую очередь.
   const focusHtml = data.focus.length ? `
     <div class="prog-section">
-      <h4>Что повторить в первую очередь</h4>
-      <p class="prog-section-note">Темы с самой низкой долей верных ответов за все попытки.</p>
-      <div class="prog-focus-list">
+      <h4>Начните с этого</h4>
+      <div class="prog-weak-list">
         ${data.focus.map(t => `
-          <div class="prog-focus-card">
-            <span class="prog-focus-sec">${esc(t.sectionLabel)}</span>
-            <span class="prog-focus-name">${esc(t.topic)}</span>
-            <span class="prog-focus-stat">верно ${t.correct} из ${t.n} · <b>${t.acc}%</b></span>
-            ${t.href ? `<a class="prog-focus-link" href="${t.href}">Открыть конспект →</a>` : ''}
-          </div>`).join('')}
+          <${t.href ? `a href="${t.href}"` : 'div'} class="prog-weak-row">
+            <span class="prog-weak-dot" aria-hidden="true"></span>
+            <span class="prog-weak-name">${esc(t.topic)}<small>${esc(t.sectionLabel)}</small></span>
+            ${t.href ? '<span class="prog-weak-go">Открыть →</span>' : ''}
+          </${t.href ? 'a' : 'div'}>`).join('')}
       </div>
     </div>` : '';
 
@@ -3796,13 +3783,15 @@ function renderProgress() {
   // это лишний экран прокрутки до «Что повторить»/гейджа при каждом заходе),
   // сворачиваем под один тумблер; «Точность по разделам» остаётся видной сразу —
   // это уже компактная сводка на 3-4 строки.
-  const moreHtml = (historyHtml || topicsHtml || testsHtml) ? `
+  const statsLine = data.kt ? `
+    <p class="prog-section-note">Итог последней симуляции: <b>${data.kt.passed ? I18N.t('test.passed') : I18N.t('test.notPassed')}</b> (${data.kt.date}) · попыток учтено: ${data.ktHistory.length + data.subjectTests.length} (симуляций КТ — ${data.ktHistory.length}, тестов по предметам — ${data.subjectTests.length})</p>` : '';
+  const moreHtml = (statsLine || blocksHtml || historyHtml || topicsHtml || testsHtml) ? `
     <details class="prog-section prog-more">
       <summary class="prog-more-summary">Подробная статистика</summary>
-      ${historyHtml}${topicsHtml}${testsHtml}
+      ${statsLine}${blocksHtml}${historyHtml}${topicsHtml}${testsHtml}
     </details>` : '';
 
-  body.innerHTML = heroHtml + focusHtml + blocksHtml + moreHtml
+  body.innerHTML = heroHtml + focusHtml + moreHtml
     || `<p class="prog-empty">Пока недостаточно данных для разбора по темам.</p>`;
 
   // Клик по строке раздела выше должен не просто проскроллить, а ещё и

@@ -902,6 +902,34 @@ html[data-theme="dark"] .theme-toggle .icon-moon{ display:block; }
 .prog-more[open] .prog-more-summary::after{ content:'−'; }
 .prog-more[open]{ padding-bottom:14px; }
 .prog-more .prog-section{ margin:18px 0 0; }
+
+/* Упрощённый «Прогресс подготовки»: одно число, одна кнопка, три слабые темы */
+.prog-simple{ display:flex; flex-direction:column; gap:18px; margin-bottom:26px; }
+.prog-simple-top{ display:flex; align-items:center; gap:22px; }
+.prog-simple-text{ display:flex; flex-direction:column; gap:4px; min-width:0; }
+.prog-simple-label{ font-size:14px; color:var(--ink-soft); }
+.prog-simple-num{ font-family:var(--font-display); font-weight:700; font-size:38px; line-height:1.1; }
+.prog-simple-num.danger{ color:#ff7a70; }
+.prog-simple-num.ok{ color:var(--teal); font-size:30px; }
+.prog-simple-note{ font-size:13px; color:var(--ink-soft); }
+.prog-cta{
+  display:block; text-align:center; text-decoration:none; font-weight:800; font-size:17px;
+  background:var(--accent); color:var(--accent-on); border-radius:999px; padding:16px 22px;
+  transition:background .2s ease, transform .15s ease;
+}
+.prog-cta:hover{ background:var(--accent-ink); transform:translateY(-1px); }
+.prog-weak-list{ display:flex; flex-direction:column; border:1px solid var(--line); border-radius:var(--radius-m); padding:2px 16px; margin-top:8px; }
+.prog-weak-row{ display:flex; align-items:center; gap:12px; padding:13px 0; border-top:1px solid var(--line); text-decoration:none; color:inherit; font-size:15px; font-weight:600; }
+.prog-weak-row:first-child{ border-top:0; }
+.prog-weak-dot{ width:10px; height:10px; border-radius:50%; background:#ff7a70; flex:0 0 auto; }
+.prog-weak-name{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+.prog-weak-name small{ font-size:12px; font-weight:500; color:var(--ink-soft); }
+.prog-weak-go{ margin-left:auto; color:var(--accent); font-size:13px; font-weight:700; white-space:nowrap; }
+a.prog-weak-row:hover .prog-weak-go{ text-decoration:underline; }
+@media (max-width:480px){
+  .prog-simple-top{ gap:16px; }
+  .prog-simple-num{ font-size:30px; }
+}
 .prog-more .prog-section:first-of-type{ margin-top:14px; }
 
 .prog-topics-details{
