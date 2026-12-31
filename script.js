@@ -1614,16 +1614,21 @@ function renderTestAccessCards() {
     return;
   }
 
-  wrap.innerHTML = cards.map(c => `
-    <a class="test-cta-card" href="${c.href}">
+  // Две кнопки прямо на карточке: тест (выбор предмета) и симуляция КТ — без промежуточного окна.
+  wrap.innerHTML = cards.map(c => {
+    const sep = c.href.includes('?') ? '&' : '?';
+    return `
+    <div class="test-cta-card has-actions">
       <div class="test-cta-text">
         <p class="test-cta-eyebrow">${esc(c.code)} · ${I18N.t('testCta.eyebrow')}</p>
         <h3>${I18N.t('testCta.title')} — ${esc(c.name)}</h3>
-        <p>${I18N.t('testCta.text')}</p>
       </div>
-      <span class="test-cta-arrow" aria-hidden="true">→</span>
-    </a>
-  `).join('');
+      <div class="test-cta-actions">
+        <a class="test-cta-btn is-primary" href="${c.href}${sep}go=test">Тест по направлению</a>
+        <a class="test-cta-btn" href="${c.href}${sep}go=kt">Симуляция КТ</a>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 // Рендерит раздел «Конспекты» в кабинете. Карточки двух видов:
@@ -4421,16 +4426,32 @@ document.addEventListener('DOMContentLoaded', async () => {
   // открыть модалку направления сразу по ссылке из кабинета: index.html?openDir=7M01
   const openDirCode = qs.get('openDir');
   if (openDirCode && document.getElementById('dirModal') && findDirection(openDirCode)) {
-    dirModalSimple = true; // из кабинета — только две кнопки, без списка предметов
-    openDirection(openDirCode);
+    const goDir = qs.get('go');
+    if (goDir === 'test' || goDir === 'kt') {
+      // кнопки на карточке кабинета: сразу тест или симуляция, без окна направления
+      const dd = findDirection(openDirCode);
+      if (requireAuth(dd.code, dd.name)) { goDir === 'test' ? startQuiz(openDirCode) : openKTSafe(openDirCode); }
+    } else {
+      dirModalSimple = true; // из кабинета — только две кнопки, без списка предметов
+      openDirection(openDirCode);
+    }
   }
 
   // то же самое, но для карточки ГОП (147 групп, напр. M123): index.html?openGop=M123
   const openGopCode = qs.get('openGop');
   if (qs.get('variant') === 'M019' || qs.get('variant') === 'M019E') gopM019Variant = qs.get('variant');
   if (openGopCode && document.getElementById('dirModal') && KT_STATS_GROUPS.find(g => g.code === openGopCode)) {
-    dirModalSimple = true; // из кабинета — только две кнопки, без списка предметов
-    openGopGroup(openGopCode);
+    const goGop = qs.get('go');
+    if (goGop === 'test' || goGop === 'kt') {
+      // кнопки на карточке кабинета: сразу тест или симуляция, без окна направления
+      const gg = KT_STATS_GROUPS.find(g => g.code === openGopCode);
+      const gDirCode = gopContentCode(openGopCode);
+      lastOpenGopCode = openGopCode;
+      if (requireAuth(gg.code, gg.name)) { goGop === 'test' ? startQuiz(gDirCode) : openKTSafe(gDirCode); }
+    } else {
+      dirModalSimple = true; // из кабинета — только две кнопки, без списка предметов
+      openGopGroup(openGopCode);
+    }
   }
 
   // общий тест по предмету из кабинета: index.html?commonTest=lang|logic (английский / ТГО)
