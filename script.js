@@ -2245,6 +2245,9 @@ GOP_SUBJECTS.M080 = [
 const PROFILE_ONLY_CODES = new Set(['M078']);
 
 let lastOpenGopCode = null; // для повторного рендера модалки при смене языка (RU/KK)
+// Окно направления, открытое ссылкой из кабинета (?openGop / ?openDir): заголовок и две кнопки,
+// без вводного текста и списка предметов (в каталоге на главной список остаётся).
+let dirModalSimple = false;
 function openGopGroup(code) {
   lastOpenGopCode = code;
   renderGopModalView(code);
@@ -2291,12 +2294,12 @@ function renderGopModalView(code) {
   body.innerHTML = `
     <p class="eyebrow">${g.code} · Магистратура</p>
     <h3 class="modal-title">${esc(g.name)}</h3>
-    <p class="modal-lead">${I18N.t('gop.lead')}</p>
+    ${dirModalSimple ? '' : `<p class="modal-lead">${I18N.t('gop.lead')}</p>`}
     ${code === 'M019' && gopHasBothM019() ? `<div class="kt-type-cards" id="m019Switch" style="margin-bottom:16px">
       <button class="kt-type-card${gopContentCode(code) === 'M019' ? ' is-active' : ''}" data-m019-variant="M019"><span class="kt-type-name">Французский язык</span></button>
       <button class="kt-type-card${gopContentCode(code) === 'M019E' ? ' is-active' : ''}" data-m019-variant="M019E"><span class="kt-type-name">Английский язык</span></button>
     </div>` : ''}
-    <ul class="subject-list">
+    ${dirModalSimple ? '' : `<ul class="subject-list">
       ${subjects.map(s => `
         <li>
           <button class="subject-row" data-open-gop-subject="${s.id}">
@@ -2310,8 +2313,8 @@ function renderGopModalView(code) {
           </button>
         </li>
       `).join('')}
-    </ul>
-    ${!hasProfile ? `<p class="modal-lead">${I18N.t('gop.pending')}</p>` : ''}
+    </ul>`}
+    ${!hasProfile && !dirModalSimple ? `<p class="modal-lead">${I18N.t('gop.pending')}</p>` : ''}
     <button class="btn btn-primary btn-block" id="gopTestBtn">${I18N.t('gop.testBtn')}</button>
     ${GOP_DIRECTION_MAP[code] ? `<button class="btn btn-ghost btn-block" id="gopKTBtn" style="margin-top:10px">${I18N.t(PROFILE_ONLY_CODES.has(code) ? 'gop.ktBtnProfile2' : 'gop.ktBtn')}</button>` : ''}
   `;
@@ -2644,7 +2647,7 @@ function renderDirectionView(code) {
   body.innerHTML = `
     <p class="eyebrow">${d.code} · Магистратура</p>
     <h3 class="modal-title">${d.name}</h3>
-    <p class="modal-lead">Вступительный экзамен включает 4 предмета: 2 общих и 2 профильных. Выберите предмет, чтобы увидеть темы для подготовки.</p>
+    ${dirModalSimple ? '' : `<p class="modal-lead">Вступительный экзамен включает 4 предмета: 2 общих и 2 профильных. Выберите предмет, чтобы увидеть темы для подготовки.</p>
     <ul class="subject-list">
       ${subjects.map(s => `
         <li>
@@ -2659,7 +2662,7 @@ function renderDirectionView(code) {
           </button>
         </li>
       `).join('')}
-    </ul>
+    </ul>`}
     <button class="btn btn-primary btn-block" id="dirTestBtn">Пройти тест по направлению</button>
     <button class="btn btn-ghost btn-block" id="dirKTBtn" style="margin-top:10px">Симуляция КТ (полный формат)</button>
   `;
@@ -2752,6 +2755,7 @@ function renderSubjectView(code, subjectId) {
 
 function closeDirModal() {
   document.getElementById('dirModal').classList.add('hidden');
+  dirModalSimple = false; // дальше окна из каталога снова со списком предметов
 }
 
 function wireDirModal() {
@@ -4417,6 +4421,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // открыть модалку направления сразу по ссылке из кабинета: index.html?openDir=7M01
   const openDirCode = qs.get('openDir');
   if (openDirCode && document.getElementById('dirModal') && findDirection(openDirCode)) {
+    dirModalSimple = true; // из кабинета — только две кнопки, без списка предметов
     openDirection(openDirCode);
   }
 
@@ -4424,6 +4429,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const openGopCode = qs.get('openGop');
   if (qs.get('variant') === 'M019' || qs.get('variant') === 'M019E') gopM019Variant = qs.get('variant');
   if (openGopCode && document.getElementById('dirModal') && KT_STATS_GROUPS.find(g => g.code === openGopCode)) {
+    dirModalSimple = true; // из кабинета — только две кнопки, без списка предметов
     openGopGroup(openGopCode);
   }
 

@@ -1096,6 +1096,7 @@ a.prog-weak-row:hover .prog-weak-go{ text-decoration:underline; }
 .dash-tiles .konspekty-card p{ padding-right:0; margin-top:10px; font-size:16px; line-height:1.45; }
 .dash-tiles .konspekty-card-arrow{ top:22px; right:24px; transform:none; font-size:26px; }
 .dash-tiles .konspekty-card:hover .konspekty-card-arrow{ transform:translateX(4px); }
+#dirModalBody .modal-title + .btn{ margin-top:22px; }
 .tile-kind{ font-size:15px; text-transform:uppercase; letter-spacing:.1em; color:var(--accent); font-weight:700; }
 .test-cta-card{ padding:34px 40px; }
 .test-cta-eyebrow{ font-size:13px; margin-bottom:10px; }
