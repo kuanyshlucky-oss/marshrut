@@ -1667,7 +1667,8 @@ function renderConspectsLibrary() {
     const sectionNames = lib.sections.map(s => s.title).join(' · ');
     return `
       <a class="dash-card konspekty-card" href="konspekty.html?code=${encodeURIComponent(code)}">
-        <h3>${I18N.t('konspekty.cardPrefix')} ${esc(lib.title)}</h3>
+        <span class="tile-kind">${esc(String(I18N.t('konspekty.cardPrefix')).replace(/[\s·]+$/, ''))}</span>
+        <h3>${esc(lib.title)}</h3>
         <p>${sectionNames} — ${totalTopics} ${I18N.t('konspekty.topicsWord')}</p>
         <span class="konspekty-card-arrow" aria-hidden="true">→</span>
       </a>
