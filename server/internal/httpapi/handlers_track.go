@@ -127,10 +127,20 @@ func (s *Server) handleCalculate(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// roadmapYear — год шаблона дорожной карты. Зимнее тестирование КТ заканчивается 11.12,
+// поэтому с 12 декабря показываем карту следующего года (новый цикл поступления), а не
+// ждём 1 января. Отметки пользователя по прошлому году остаются в базе.
+func roadmapYear(now time.Time) int {
+	if now.Month() == time.December && now.Day() > 11 {
+		return now.Year() + 1
+	}
+	return now.Year()
+}
+
 // GET /api/roadmap?lang=kk — при первом обращении копирует шаги из шаблона.
 // lang выбирает язык описания шага; любое значение кроме "kk" отдаёт русский.
 func (s *Server) handleRoadmap(w http.ResponseWriter, r *http.Request) {
-	year := time.Now().Year()
+	year := roadmapYear(time.Now())
 	steps, err := s.store.Roadmap(r.Context(), currentUID(r), year, r.URL.Query().Get("lang") == "kk")
 	if err != nil {
 		s.dbError(w, r, "дорожная карта", err)
